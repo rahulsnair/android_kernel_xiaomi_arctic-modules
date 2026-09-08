@@ -1,0 +1,39 @@
+#
+# 
+# td4160_spi.ko
+#
+# Kbuild: for kernel building external module
+#
+# Note:
+# - Please use these predefined name for keeping code:
+#   KO_MODULE_NAME KO_MODULE_PATH KO_MODULE_SRC
+#
+KBUILD_CFLAGS += -Wno-unused-function
+KO_MODULE_NAME := td4160_spi
+KO_MODULE_PATH := $(src)
+KO_MODULE_SRC  :=
+
+#
+# source
+#
+KO_MODULE_SRC := omnivision_tcm_core.o omnivision_tcm_touch.o omnivision_tcm_spi.o \
+                 omnivision_tcm_zeroflash.o omnivision_tcm_reflash.o omnivision_tcm_device.o omnivision_tcm_testing.o \
+                 omnivision_tcm_recovery.o omnivision_tcm_diagnostics.o
+
+#
+# Build Options
+#
+ccflags-y += -DDEBUG
+
+ifeq (1,$(strip $(FACTORY_BUILD)))
+$(info "debug tac FACTORY_BUILD: $(FACTORY_BUILD)")
+EXTRA_CFLAGS += -DFACTORY_BUILD
+endif
+
+#
+# Final Objects
+#
+obj-m := $(KO_MODULE_NAME).o
+
+# Comment it if the only object file has the same name with module
+$(KO_MODULE_NAME)-y := $(patsubst $(src)/%.c,%.o,$(KO_MODULE_SRC))

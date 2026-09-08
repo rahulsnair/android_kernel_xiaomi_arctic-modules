@@ -1,0 +1,32 @@
+#
+# qvga_st_sc080cs_ii.ko
+#
+# Kbuild: for kernel building external module
+#
+# Note:
+# - Please refer to modules/sample/Kbuild to find out what should be
+#   done is this Kbuild file
+#
+
+KO_MODULE_NAME := qvga_st_sc080cs_ii
+KO_MODULE_PATH := $(src)
+KO_MODULE_SRC  :=
+
+KO_MODULE_SRC += \
+    $(KO_MODULE_PATH)/st_sc080cs_ii.c \
+    $(KO_MODULE_PATH)/../qvga_drv/qvga_drv.c
+
+ccflags-y += -I$(KO_MODULE_PATH)
+ccflags-y += -I$(KO_MODULE_PATH)/../qvga_drv
+ccflags-y += -I$(KO_MODULE_PATH)/../qvga_core
+
+ifeq ($(ISP_DIR), dcam_r6p0_isp_r6p91)
+ccflags-y += -DPROJ_PIKE2
+else ifeq ($(ISP_DIR), dcam_if_r4p0_isp_r6p11)
+ccflags-y += -DPROJ_SHARKLE
+endif
+
+ccflags-y += -DMCLK_NEW_PROCESS
+
+obj-m := $(KO_MODULE_NAME).o
+$(KO_MODULE_NAME)-y := $(patsubst $(src)/%.c,%.o,$(KO_MODULE_SRC))

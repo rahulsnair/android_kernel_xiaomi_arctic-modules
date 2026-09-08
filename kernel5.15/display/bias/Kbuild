@@ -1,0 +1,30 @@
+#SPDX-FileCopyrightText: 2020 Unisoc (Shanghai) Technologies Co.Ltd
+#SPDX-License-Identifier: GPL-2.0-only
+#
+# Configurations
+#
+
+CONFIG_BIAS_SM5109 := m
+
+
+#
+# Build Options
+#
+ccflags-y := \
+        -I$(srctree)/include/linux \
+        -I$(srctree)/drivers/staging/android \
+        -I$(src)
+
+subdir-ccflags-y += -I$(srctree)/drivers/devfreq/apsys/
+
+#
+# Conditional Compilation
+#
+ifneq ($(CONFIG_BIAS_SM5109),n)
+    ccflags-y += -DCONFIG_BIAS_SM5109=$(CONFIG_BIAS_SM5109)
+endif
+
+#
+# Final Objects
+#
+obj-$(CONFIG_BIAS_SM5109) := sm5109.o

@@ -13,7 +13,7 @@ KO_MODULE_OUT := $(BSP_MODULES_OUT)/$(KO_MODULE_NAME)
 KO_MODULE_KBUILD := $(CURDIR)/Kbuild
 export KBUILD_EXTRA_SYMBOLS += $(BSP_MODULES_OUT)/lct_tp/Module.symvers
 export KBUILD_EXTRA_SYMBOLS += $(BSP_MODULES_OUT)/xiaomi_touch/Module.symvers
-export KBUILD_EXTRA_SYMBOLS += $(BSP_MODULES_OUT)/../display/dispc/Module.symvers
+export KBUILD_EXTRA_SYMBOLS += $(BSP_MODULES_OUT)/sprd-drm/Module.symvers
 # export KBUILD_EXTRA_SYMBOLS += $(BSP_MODULES_OUT)/adaptive-ts/Module.symvers
 
 # .PHONY: modules modules_install clean

@@ -107,14 +107,20 @@ all: modules
 # gnss_delay_ctl from unisoc_gnss_common_ctl_all; the audio modules need
 # lct_audio_info/aw87xxx/fs1815/audio_mem): before kernel 7098c511 the in-tree
 # copies covered the gap. A dir's symvers is found by the <ko>/source -> <dir>
-# link its Makefile creates.
+# link its Makefile creates. Files the dir's Makefile already names are left
+# out: modpost aborts ("exported twice") when one symvers file is read twice.
 modules modules_install clean:
 	@set -e; \
 	mkdir -p "$(BSP_MODULES_OUT)"; \
 	extra=""; \
 	for d in $(EXT_MODULE_DIRS); do \
 		echo "== arctic-modules [$@]: $$d"; \
-		KBUILD_EXTRA_SYMBOLS="$$extra" $(MAKE) -C "$(CURDIR)/$$d" $@; \
+		pass=""; \
+		for s in $$extra; do \
+			n="$${s%/Module.symvers}"; n="$${n##*/}"; \
+			grep -qF "/$$n/Module.symvers" "$(CURDIR)/$$d/Makefile" || pass="$$pass $$s"; \
+		done; \
+		KBUILD_EXTRA_SYMBOLS="$$pass" $(MAKE) -C "$(CURDIR)/$$d" $@; \
 		for l in "$(BSP_MODULES_OUT)"/*/source; do \
 			[ -L "$$l" ] && [ "$$(readlink "$$l")" = "$(CURDIR)/$$d" ] || continue; \
 			s="$${l%/source}/Module.symvers"; \

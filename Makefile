@@ -31,7 +31,8 @@ export MALI_USE_IPA := n
 
 # Dependency-ordered list from build.config.gki.aarch64.arctic_userdebug
 # (dmabufheap and camera flash/sensor placed before cam_sys so its
-# KBUILD_EXTRA_SYMBOLS exist; sample and Cadence vdsp omitted as unused on ums9230).
+# KBUILD_EXTRA_SYMBOLS exist; sample, Cadence vdsp and nfc/SN4V (sec_nfc.ko, stock ships the
+# in-tree nfc_i2c.ko instead) omitted).
 EXT_MODULE_DIRS := \
 	kernel5.15/gpu/natt \
 	kernel5.15/microarray \
@@ -91,7 +92,6 @@ EXT_MODULE_DIRS := \
 	kernel5.15/audio/sprd/codec/sprd/sc2730/power \
 	kernel5.15/audio/sprd/codec/sprd/sc2730/power_dev \
 	kernel5.15/audio/sprd/codec/sprd/pdm_r2p0 \
-	kernel5.15/nfc/SN4V \
 	kernel5.15/input/fingerprints/fpc \
 	kernel5.15/input/fingerprints/goodix \
 	kernel5.15/input/fingerprints/silead \

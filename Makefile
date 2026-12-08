@@ -101,10 +101,23 @@ EXT_MODULE_DIRS := \
 
 all: modules
 
+# Each dir also gets the Module.symvers of every dir built before it in this run
+# (KBUILD_EXTRA_SYMBOLS, appended to by the per-dir Makefiles). The Unisoc
+# Makefiles list only some of their providers (e.g. gnss_pmnotify_ctl needs
+# gnss_delay_ctl from unisoc_gnss_common_ctl_all; the audio modules need
+# lct_audio_info/aw87xxx/fs1815/audio_mem): before kernel 7098c511 the in-tree
+# copies covered the gap. A dir's symvers is found by the <ko>/source -> <dir>
+# link its Makefile creates.
 modules modules_install clean:
 	@set -e; \
 	mkdir -p "$(BSP_MODULES_OUT)"; \
+	extra=""; \
 	for d in $(EXT_MODULE_DIRS); do \
 		echo "== arctic-modules [$@]: $$d"; \
-		$(MAKE) -C "$(CURDIR)/$$d" $@; \
+		KBUILD_EXTRA_SYMBOLS="$$extra" $(MAKE) -C "$(CURDIR)/$$d" $@; \
+		for l in "$(BSP_MODULES_OUT)"/*/source; do \
+			[ -L "$$l" ] && [ "$$(readlink "$$l")" = "$(CURDIR)/$$d" ] || continue; \
+			s="$${l%/source}/Module.symvers"; \
+			[ -f "$$s" ] && extra="$$extra $$s"; \
+		done; \
 	done

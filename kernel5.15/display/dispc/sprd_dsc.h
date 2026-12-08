@@ -7,13 +7,16 @@
 #define _SPRD_DSC_H_
 
 #include <linux/list.h>
+#include <linux/minmax.h>
 #include <drm/drm_print.h>
 
 #define NUM_BUF_RANGES		15
 #define OFFSET_FRACTIONAL_BITS	11
 #define PPS_SIZE		128
 
+#ifndef MIN
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
+#endif
 
 struct dsc_range_cfg {
 	int  range_min_qp;

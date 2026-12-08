@@ -6,6 +6,7 @@
 #define __SPRD_WCN_CHR_H__
 
 #include <linux/ktime.h>
+#include <linux/minmax.h>
 #include <linux/wait.h>
 #include <linux/completion.h>
 #include <linux/mutex.h>
@@ -15,7 +16,9 @@
 #include "wcn_bus.h"
 
 #define BUF_SIZE	512
+#ifndef MIN
 #define MIN(a, b)		(a > b ? b : a)
+#endif
 
 #define SPRDWCN_CHR_LABLE			"wcn_chr_v2"
 #define SPRDWCN_CHR_MDMP_LABLE		"minidump"

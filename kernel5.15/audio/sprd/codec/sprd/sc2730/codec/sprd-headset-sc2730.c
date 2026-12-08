@@ -69,7 +69,9 @@
 #define CHIP_ID_2730 0x2730
 
 #define ABS(x) (((x) < (0)) ? (-(x)) : (x))
+#ifndef MAX
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
+#endif
 
 #define SPRD_HEADSET_INTC_MASK GENMASK(15, 0)
 

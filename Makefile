@@ -13,8 +13,13 @@ export BSP_KERNEL_BUILD_CONFIG := build.config.gki.aarch64.arctic_
 export BSP_KERNEL_VERSION := kernel5.15
 export BSP_BOARD_ARCH := $(if $(ARCH),$(ARCH),arm64)
 export BSP_BOARD_NAME := arctic
-export BSP_BUILD_VARIANT := $(if $(TARGET_BUILD_VARIANT),$(TARGET_BUILD_VARIANT),userdebug)
-export TARGET_BUILD_VARIANT ?= $(BSP_BUILD_VARIANT)
+# Always "user", as the stock modules were built (ro.vendor.build.type=user), whatever
+# Lineage's variant: userdebug turns on Unisoc debug code (Mali debug build, DRM writeback
+# debug, camera raw dump via filp_open/kernel_read/kernel_write (not in the GKI KMI list),
+# WCN without FLAG_WCN_USER, WLAN debug).
+override BSP_BUILD_VARIANT := user
+override TARGET_BUILD_VARIANT := user
+export BSP_BUILD_VARIANT TARGET_BUILD_VARIANT
 
 export BSP_MODULE_DISP_VERSION := ums9230
 export BSP_EXTERNAL_PA := true

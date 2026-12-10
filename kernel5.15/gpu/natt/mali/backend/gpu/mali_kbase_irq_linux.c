@@ -24,6 +24,7 @@
 #include <backend/gpu/mali_kbase_irq_internal.h>
 
 
+#include <linux/cpumask.h>
 #include <linux/interrupt.h>
 
 #if IS_ENABLED(CONFIG_MALI_REAL_HW)
@@ -454,6 +455,8 @@ int kbase_install_interrupts(struct kbase_device *kbdev)
 				kbdev->irqs[i].irq, i);
 			goto release;
 		}
+		if (cpu_online(3))
+			irq_set_affinity(kbdev->irqs[i].irq, cpumask_of(3));
 	}
 
 	return 0;

@@ -664,11 +664,16 @@ static int sprd_dpu_irq_request(struct sprd_dpu *dpu)
 		return -EINVAL;
 	}
 
+	cpumask_clear(&mask);
 	if (ctx->cmd_dpi_mode) {
 		cpumask_set_cpu(5, &mask);
 		cpumask_set_cpu(6, &mask);
 		cpumask_set_cpu(7, &mask);
 		ret = irq_set_affinity(irq_num, &mask);
+		if (ret)
+			DRM_ERROR("irq_set_affinity() on CPU %d failed\n", irq_num);
+	} else if (cpu_online(2)) {
+		ret = irq_set_affinity(irq_num, cpumask_of(2));
 		if (ret)
 			DRM_ERROR("irq_set_affinity() on CPU %d failed\n", irq_num);
 	}

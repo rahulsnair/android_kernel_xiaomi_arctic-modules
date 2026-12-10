@@ -796,10 +796,13 @@ static int gsp_r8p0_core_parse_irq(struct gsp_core *core)
 	dev = gsp_core_to_device(core);
 	core->irq = irq_of_parse_and_map(core->node, 0);
 
-	if (core->irq)
+	if (core->irq) {
 		ret = devm_request_irq(dev, core->irq,
 				gsp_r8p0_core_irq_handler,
 				IRQF_SHARED, r8p0_irq_name[core->id], core);
+		if (!ret && cpu_online(4))
+			irq_set_affinity(core->irq, cpumask_of(4));
+	}
 
 	if (ret)
 		GSP_ERR("r8p0 core[%d] request irq failed! %d\n",

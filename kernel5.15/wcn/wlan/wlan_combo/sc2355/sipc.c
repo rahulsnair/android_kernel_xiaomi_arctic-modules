@@ -1278,14 +1278,14 @@ void sc2355_sipc_handle_tx_return(struct sprd_hif *hif,
 {
 	if (ret == -2) {
 		atomic_sub(send_num, &list->ref);
-		wl_info("%s,%d,debug: %d\n", __func__, __LINE__, atomic_read(&list->ref));
+		wl_debug("%s,%d,debug: %d\n", __func__, __LINE__, atomic_read(&list->ref));
 		usleep_range(100, 200);
 		return;
 	} else if (ret < 0) {
 		usleep_range(100, 200);
 		return;
 	} else {
-		wl_info("%s,%d,debug: %d\n", __func__, __LINE__, atomic_read(&list->ref));
+		wl_debug("%s,%d,debug: %d\n", __func__, __LINE__, atomic_read(&list->ref));
 	}
 }
 

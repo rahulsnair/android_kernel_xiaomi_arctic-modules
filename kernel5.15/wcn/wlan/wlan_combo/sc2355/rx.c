@@ -339,8 +339,8 @@ sc2355_rx_mh_addr_process(struct rx_mgmt *rx_mgmt, void *data,
 		wl_all("%s: Add TX complete code here\n", __func__);
 
 		if (time != 0 && ((jiffies - time) >= msecs_to_jiffies(1000))) {
-			wl_err("%s: out of time %d\n",
-			       __func__, jiffies_to_msecs(jiffies - time));
+			wl_debug("%s: out of time %d\n",
+				 __func__, jiffies_to_msecs(jiffies - time));
 		}
 
 		time = jiffies;

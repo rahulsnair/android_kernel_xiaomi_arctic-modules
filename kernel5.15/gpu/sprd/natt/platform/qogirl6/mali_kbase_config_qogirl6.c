@@ -53,6 +53,14 @@
 
 #define GPU_768M_FREQ       768000000
 #define GPU_850M_FREQ       850000000
+#define GPU_910M_FREQ       910000000
+#define GPU_962M_FREQ       962000000
+#define GPU_1014M_FREQ      1014000000
+#define GPU_1040M_FREQ      1040000000
+#define GPU_1066M_FREQ      1066000000
+#define GPU_TWPLL_768M_IDX  3
+#define GPU_GPLL_MIN_IDX    4
+#define GPU_GPLL_OC_HW_IDX  5
 
 #define PWR_KEY_VALUE       0x2968a819
 #define PWR_OVERRIDE1_VALUE 0xf01e0078
@@ -122,6 +130,7 @@ struct gpu_dvfs_context {
 	struct regmap* gpu_dvfs_apb_base_ptr;
 
 	u32 gpu_binning;
+	u32 cur_gpll_khz;
 };
 
 DEFINE_SEMAPHORE(gpu_dfs_sem);
@@ -144,8 +153,11 @@ static struct gpu_qos_config gpu_qos_cfg=
 #ifdef CONFIG_MALI_BOOST
 int gpu_boost_level = 0;
 int gpu_boost_level2 = 0;
+int gpu_oc_max_khz = 1066000;
 module_param(gpu_boost_level2, int, S_IRUSR | S_IWUSR | S_IWGRP | S_IRGRP | S_IROTH); /* rw-rw-r-- */
 MODULE_PARM_DESC(gpu_boost_level2, "GPU gpu_boost_level");
+module_param(gpu_oc_max_khz, int, 0644);
+MODULE_PARM_DESC(gpu_oc_max_khz, "GPU OC max frequency cap in kHz");
 #endif
 
 #ifdef CONFIG_MALI_DEVFREQ
@@ -388,7 +400,7 @@ static inline void mali_freq_init(struct device *dev)
 		of_property_read_u32_index(dev->of_node, "sprd,dvfs-lists", 4*i,   &gpu_dvfs_ctx.freq_list[i].freq);
 		of_property_read_u32_index(dev->of_node, "sprd,dvfs-lists", 4*i+1, &gpu_dvfs_ctx.freq_list[i].volt);
 		of_property_read_u32_index(dev->of_node, "sprd,dvfs-lists", 4*i+3, &gpu_dvfs_ctx.freq_list[i].div);
-		gpu_dvfs_ctx.freq_list[i].dvfs_index = i;
+		gpu_dvfs_ctx.freq_list[i].dvfs_index = (i >= GPU_GPLL_OC_HW_IDX) ? GPU_GPLL_OC_HW_IDX : i;
 	}
 
 	auto_efuse = sprd_get_efuse();
@@ -401,30 +413,30 @@ static inline void mali_freq_init(struct device *dev)
 		!strcmp(auto_efuse, "UMS9230W"))
 	{
 		//Modify 850M to 650M
-		gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1].freq = T606_GPLL_FREQ / FREQ_KHZ;
-
-		//remove 768M
-		memcpy(&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-2],
-			&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1],
-			sizeof(struct gpu_freq_info));
-		memset(&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1], 0, sizeof(struct gpu_freq_info));
+		gpu_dvfs_ctx.freq_list[3].clk_src = gpu_dvfs_ctx.freq_list[4].clk_src;
+		gpu_dvfs_ctx.freq_list[3].freq = T606_GPLL_FREQ / FREQ_KHZ;
+		gpu_dvfs_ctx.freq_list[3].volt = gpu_dvfs_ctx.freq_list[4].volt;
+		gpu_dvfs_ctx.freq_list[3].div = gpu_dvfs_ctx.freq_list[4].div;
+		gpu_dvfs_ctx.freq_list[3].dvfs_index = 4;
+		memset(&gpu_dvfs_ctx.freq_list[4], 0,
+			sizeof(struct gpu_freq_info) * (gpu_dvfs_ctx.freq_list_len - 4));
 
 		//modify freq list len
-		gpu_dvfs_ctx.freq_list_len = gpu_dvfs_ctx.freq_list_len -1;
+		gpu_dvfs_ctx.freq_list_len = 4;
 	}
 	else if (!strcmp(auto_efuse, "UMS9230T"))
 	{
 		//Modify 850M to 750M
-		gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1].freq = T616_GPLL_FREQ / FREQ_KHZ;
-
-		//remove 768M
-		memcpy(&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-2],
-			&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1],
-			sizeof(struct gpu_freq_info));
-		memset(&gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1], 0, sizeof(struct gpu_freq_info));
+		gpu_dvfs_ctx.freq_list[3].clk_src = gpu_dvfs_ctx.freq_list[4].clk_src;
+		gpu_dvfs_ctx.freq_list[3].freq = T616_GPLL_FREQ / FREQ_KHZ;
+		gpu_dvfs_ctx.freq_list[3].volt = gpu_dvfs_ctx.freq_list[4].volt;
+		gpu_dvfs_ctx.freq_list[3].div = gpu_dvfs_ctx.freq_list[4].div;
+		gpu_dvfs_ctx.freq_list[3].dvfs_index = 4;
+		memset(&gpu_dvfs_ctx.freq_list[4], 0,
+			sizeof(struct gpu_freq_info) * (gpu_dvfs_ctx.freq_list_len - 4));
 
 		//modify freq list len
-		gpu_dvfs_ctx.freq_list_len = gpu_dvfs_ctx.freq_list_len -1;
+		gpu_dvfs_ctx.freq_list_len = 4;
 	}
 	else if (!strcmp(auto_efuse, "UMS9230S") || !strcmp(auto_efuse, "UMS9230E"))
 	{
@@ -450,33 +462,27 @@ static inline void mali_freq_init(struct device *dev)
 			gpu_dvfs_ctx.freq_list[3].volt = VOLTAGE_OF_GPU_CORE_850000uv;
 			gpu_dvfs_ctx.freq_list[4].volt = VOLTAGE_OF_GPU_CORE_850000uv;
 		}
+		if (2 == gpu_dvfs_ctx.gpu_binning && gpu_oc_max_khz > 962000)
+			gpu_oc_max_khz = 962000;
+
+		for (i = 5; i < gpu_dvfs_ctx.freq_list_len; i++)
+			gpu_dvfs_ctx.freq_list[i].volt = VOLTAGE_OF_GPU_CORE_850000uv;
 	}
 
-	if (2 == gpu_dvfs_ctx.gpu_binning)
+	if (!strcmp(auto_efuse, "UMS9230T"))
 	{
-		//BIN2 T606
-		if (!strcmp(auto_efuse, "UMS9230") || !strcmp(auto_efuse, "UMS9230H") || 
-			!strcmp(auto_efuse, "UMS9230W"))
-		{
-		}
-		else if (!strcmp(auto_efuse, "UMS9230T"))
+		if (2 == gpu_dvfs_ctx.gpu_binning)
 		{
 			//BIN2 TT 750M:0.8125v-Gear:3
 			//0.8125v, 812.5mv/3.125mv/step = 260 steps, 0d260 = 0x104
 			regmap_update_bits(gpu_dvfs_ctx.dvfs_voltage_value1.regmap_ptr, gpu_dvfs_ctx.dvfs_voltage_value1.args[0], gpu_dvfs_ctx.dvfs_voltage_value1.args[1], 0x104);
 		}
-		else if (!strcmp(auto_efuse, "UMS9230S") || !strcmp(auto_efuse, "UMS9230E"))
-		{
-			//T620 BIN2 768M\850M: 0.85v-Gear: 3
-			//0.85v, 850mv/3.125mv/step = 272 steps, 0d272 = 0x110
-			regmap_update_bits(gpu_dvfs_ctx.dvfs_voltage_value1.regmap_ptr, gpu_dvfs_ctx.dvfs_voltage_value1.args[0], gpu_dvfs_ctx.dvfs_voltage_value1.args[1], 0x110);
-		}
-		else
-		{
-			//BIN2 TT 850M:0.85v-Gear:3
-			//0.85v, 850mv/3.125mv/step = 272 steps, 0d272 = 0x110
-			regmap_update_bits(gpu_dvfs_ctx.dvfs_voltage_value1.regmap_ptr, gpu_dvfs_ctx.dvfs_voltage_value1.args[0], gpu_dvfs_ctx.dvfs_voltage_value1.args[1], 0x110);
-		}
+	}
+	else if (strcmp(auto_efuse, "UMS9230") && strcmp(auto_efuse, "UMS9230H") &&
+		 strcmp(auto_efuse, "UMS9230W"))
+	{
+		//Gear 3 = 0.85v (850mv/3.125mv = 272 = 0x110), required for BIN2 and OC steps
+		regmap_update_bits(gpu_dvfs_ctx.dvfs_voltage_value1.regmap_ptr, gpu_dvfs_ctx.dvfs_voltage_value1.args[0], gpu_dvfs_ctx.dvfs_voltage_value1.args[1], 0x110);
 	}
 
 	of_property_read_u32(dev->of_node, "sprd,dvfs-default", &i);
@@ -645,6 +651,8 @@ static inline void mali_clock_on(void)
 
 		if (1 == gpu_dvfs_ctx.gpu_binning)
 		{
+			u32 raw_idx4 = 0, idx4_val = 0;
+
 			regmap_update_bits(gpu_dvfs_ctx.core_index0_map.regmap_ptr, gpu_dvfs_ctx.core_index0_map.args[0],
 								gpu_dvfs_ctx.core_index0_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_700mv << GPU_CORE_VOL_INDEX_OFFSET);
 			regmap_update_bits(gpu_dvfs_ctx.core_index1_map.regmap_ptr, gpu_dvfs_ctx.core_index1_map.args[0],
@@ -655,15 +663,21 @@ static inline void mali_clock_on(void)
 								gpu_dvfs_ctx.core_index3_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_800mv << GPU_CORE_VOL_INDEX_OFFSET);
 			regmap_update_bits(gpu_dvfs_ctx.core_index4_map.regmap_ptr, gpu_dvfs_ctx.core_index4_map.args[0],
 								gpu_dvfs_ctx.core_index4_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_800mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index5_map.regmap_ptr, gpu_dvfs_ctx.core_index5_map.args[0],
-								gpu_dvfs_ctx.core_index5_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_800mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index6_map.regmap_ptr, gpu_dvfs_ctx.core_index6_map.args[0],
-								gpu_dvfs_ctx.core_index6_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_800mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index7_map.regmap_ptr, gpu_dvfs_ctx.core_index7_map.args[0],
-								gpu_dvfs_ctx.core_index7_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_800mv << GPU_CORE_VOL_INDEX_OFFSET);
+
+			/* Clone GPLL mux + /1 dividers from index4 into index5..7 at 850mV (gear 3) for OC OPPs */
+			regmap_read(gpu_dvfs_ctx.core_index4_map.regmap_ptr, gpu_dvfs_ctx.core_index4_map.args[0], &raw_idx4);
+			idx4_val = (raw_idx4 & ~gpu_dvfs_ctx.core_index4_map.args[1]) |
+				   (VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
+			pr_debug("mali: GPU_CORE_INDEX4_MAP=0x%08x -> OC idx5..7=0x%08x\n",
+				 raw_idx4, idx4_val);
+			regmap_write(gpu_dvfs_ctx.core_index5_map.regmap_ptr, gpu_dvfs_ctx.core_index5_map.args[0], idx4_val);
+			regmap_write(gpu_dvfs_ctx.core_index6_map.regmap_ptr, gpu_dvfs_ctx.core_index6_map.args[0], idx4_val);
+			regmap_write(gpu_dvfs_ctx.core_index7_map.regmap_ptr, gpu_dvfs_ctx.core_index7_map.args[0], idx4_val);
 		}
 		else if (2 == gpu_dvfs_ctx.gpu_binning)
 		{
+			u32 idx4_val = 0;
+
 			regmap_update_bits(gpu_dvfs_ctx.core_index0_map.regmap_ptr, gpu_dvfs_ctx.core_index0_map.args[0],
 								gpu_dvfs_ctx.core_index0_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_700mv << GPU_CORE_VOL_INDEX_OFFSET);
 			regmap_update_bits(gpu_dvfs_ctx.core_index1_map.regmap_ptr, gpu_dvfs_ctx.core_index1_map.args[0],
@@ -674,12 +688,13 @@ static inline void mali_clock_on(void)
 								gpu_dvfs_ctx.core_index3_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
 			regmap_update_bits(gpu_dvfs_ctx.core_index4_map.regmap_ptr, gpu_dvfs_ctx.core_index4_map.args[0],
 								gpu_dvfs_ctx.core_index4_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index5_map.regmap_ptr, gpu_dvfs_ctx.core_index5_map.args[0],
-								gpu_dvfs_ctx.core_index5_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index6_map.regmap_ptr, gpu_dvfs_ctx.core_index6_map.args[0],
-								gpu_dvfs_ctx.core_index6_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
-			regmap_update_bits(gpu_dvfs_ctx.core_index7_map.regmap_ptr, gpu_dvfs_ctx.core_index7_map.args[0],
-								gpu_dvfs_ctx.core_index7_map.args[1],	VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
+
+			regmap_read(gpu_dvfs_ctx.core_index4_map.regmap_ptr, gpu_dvfs_ctx.core_index4_map.args[0], &idx4_val);
+			idx4_val = (idx4_val & ~gpu_dvfs_ctx.core_index4_map.args[1]) |
+				   (VOTE_VOLTAGE_OF_GPU_CORE_850mv << GPU_CORE_VOL_INDEX_OFFSET);
+			regmap_write(gpu_dvfs_ctx.core_index5_map.regmap_ptr, gpu_dvfs_ctx.core_index5_map.args[0], idx4_val);
+			regmap_write(gpu_dvfs_ctx.core_index6_map.regmap_ptr, gpu_dvfs_ctx.core_index6_map.args[0], idx4_val);
+			regmap_write(gpu_dvfs_ctx.core_index7_map.regmap_ptr, gpu_dvfs_ctx.core_index7_map.args[0], idx4_val);
 		}
 	}
 	else
@@ -703,6 +718,24 @@ static inline void mali_clock_on(void)
 	//update freq cfg
 	regmap_update_bits(gpu_dvfs_ctx.freq_upd_cfg.regmap_ptr, gpu_dvfs_ctx.freq_upd_cfg.args[0], gpu_dvfs_ctx.freq_upd_cfg.args[1], 1);
 
+	//Program GPLL cleanly before switching onto it if cur_index uses GPLL
+	if ((!strcmp(auto_efuse, "UMS9230S") || !strcmp(auto_efuse, "UMS9230E")) &&
+	    gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].dvfs_index >= GPU_GPLL_MIN_IDX)
+	{
+		regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+				   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+				   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+				   GPU_TWPLL_768M_IDX);
+		udelay(20);
+		ret = clk_set_rate(gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].clk_src,
+				   (unsigned long)gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].freq * FREQ_KHZ);
+		if (ret == 0)
+			gpu_dvfs_ctx.cur_gpll_khz = gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].freq;
+		else
+			printk(KERN_ERR "%s:%d gpll clk_set_rate(%d kHz) failed = %d\n",
+			       __func__, __LINE__, gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].freq, ret);
+	}
+
 	//init freq
 	regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr, gpu_dvfs_ctx.dvfs_index_cfg.args[0], gpu_dvfs_ctx.dvfs_index_cfg.args[1], gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].dvfs_index);
 
@@ -717,6 +750,7 @@ static inline void mali_clock_off(void)
 	int i;
 
 	gpu_dvfs_ctx.gpu_clock_on = 0;
+	gpu_dvfs_ctx.cur_gpll_khz = 0;
 
 	//disable gpu clock
 	clk_disable_unprepare(gpu_dvfs_ctx.clk_gpu_core_eb);
@@ -974,9 +1008,14 @@ void kbase_platform_limit_max_freq(struct device *dev)
 	if (!strcmp(auto_efuse, "UMS9230") || !strcmp(auto_efuse, "UMS9230W") ||
 		!strcmp(auto_efuse, "UMS9230H") || !strcmp(auto_efuse, "UMS9230T"))
 	{
-		//remove 768M and 850M
+		//remove 768M, 850M and OC OPPs
 		dev_pm_opp_disable(dev, GPU_768M_FREQ);
 		dev_pm_opp_disable(dev, GPU_850M_FREQ);
+		dev_pm_opp_disable(dev, GPU_910M_FREQ);
+		dev_pm_opp_disable(dev, GPU_962M_FREQ);
+		dev_pm_opp_disable(dev, GPU_1014M_FREQ);
+		dev_pm_opp_disable(dev, GPU_1040M_FREQ);
+		dev_pm_opp_disable(dev, GPU_1066M_FREQ);
 
 		//add GPLL max freq
 		dev_pm_opp_add(dev, gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1].freq * FREQ_KHZ, gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.freq_list_len-1].volt);
@@ -986,6 +1025,7 @@ void kbase_platform_limit_max_freq(struct device *dev)
 int kbase_platform_set_freq_volt(int freq, int volt)
 {
 	int index = -1;
+	int ret = 0;
 
 	freq = freq/FREQ_KHZ;
 	index = freq_search(gpu_dvfs_ctx.freq_list, gpu_dvfs_ctx.freq_list_len, freq);
@@ -999,11 +1039,35 @@ int kbase_platform_set_freq_volt(int freq, int volt)
 		//set frequency
 		if (gpu_dvfs_ctx.gpu_power_on && gpu_dvfs_ctx.gpu_clock_on)
 		{
-			//set dvfs index, 0: 384M 1:512M 2:614.4M 3:768M 4:800M
+			if (gpu_dvfs_ctx.freq_list[index].dvfs_index >= GPU_GPLL_MIN_IDX &&
+			    gpu_dvfs_ctx.cur_gpll_khz != (u32)freq)
+			{
+				/* Park GPU on 768M TWPLL before re-locking GPLL */
+				if (gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].dvfs_index >= GPU_GPLL_MIN_IDX)
+				{
+					regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+							   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+							   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+							   GPU_TWPLL_768M_IDX);
+					udelay(20);
+				}
+				ret = clk_set_rate(gpu_dvfs_ctx.freq_list[index].clk_src,
+						   (unsigned long)freq * FREQ_KHZ);
+				if (ret != 0)
+				{
+					printk(KERN_ERR "%s:%d gpll clk_set_rate(%d kHz) failed = %d\n",
+					       __func__, __LINE__, freq, ret);
+					up(gpu_dvfs_ctx.sem);
+					return ret;
+				}
+				gpu_dvfs_ctx.cur_gpll_khz = (u32)freq;
+				udelay(20);
+			}
 			regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr, gpu_dvfs_ctx.dvfs_index_cfg.args[0], gpu_dvfs_ctx.dvfs_index_cfg.args[1], gpu_dvfs_ctx.freq_list[index].dvfs_index);
 		}
 		gpu_dvfs_ctx.cur_index = index;
 		gpu_dvfs_ctx.freq_cur = &gpu_dvfs_ctx.freq_list[index];
+		gpu_dvfs_ctx.cur_voltage = gpu_dvfs_ctx.freq_list[index].volt;
 		//trace_clock_set_rate(VENDOR_FTRACE_MODULE_NAME, gpu_dvfs_ctx.freq_cur->freq, raw_smp_processor_id());
 		up(gpu_dvfs_ctx.sem);
 	}
@@ -1068,11 +1132,15 @@ void kbase_platform_modify_target_freq(struct device *dev, unsigned long *target
 		(freq_max->freq > gpu_dvfs_ctx.freq_list[max_index].freq))
 	{
 		freq_max = &gpu_dvfs_ctx.freq_list[max_index];
-		if (freq_max->freq < freq_min->freq)
-		{
-			freq_min = freq_max;
-		}
 	}
+	if (gpu_oc_max_khz > 0 && freq_max->freq > gpu_oc_max_khz) {
+		int cap_idx = freq_search(gpu_dvfs_ctx.freq_list, gpu_dvfs_ctx.freq_list_len, gpu_oc_max_khz);
+
+		if (cap_idx >= 0)
+			freq_max = &gpu_dvfs_ctx.freq_list[cap_idx];
+	}
+	if (freq_max->freq < freq_min->freq)
+		freq_min = freq_max;
 
 	//gpu_boost_level = 0;
 

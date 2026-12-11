@@ -1,4 +1,7 @@
+#
+# Copyright (C) 2026 The LineageOS Project
 # SPDX-License-Identifier: GPL-2.0-only
+#
 #
 # Top-level adapter Makefile for LineageOS kernel.mk (TARGET_KERNEL_EXT_MODULES)
 # Translates kernel.mk arguments (O, OUT_DIR, KERNEL_SRC, ARCH, CC, ...) into

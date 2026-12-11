@@ -26,7 +26,6 @@
 
 #define SIPC_SBUF_HEAD_RESERV   4
 #define SIPC_SBLOCK_HEAD_RESERV 0
-#define WCN_SIPC_DBG
 #define SIPC_ONESECOND_FOR_US		1000000
 
 #define mbuf_list_iter(head, num, pos, posn) \

@@ -783,7 +783,7 @@ static void wcn_sipc_sblk_notifer(int event, void *data)
 	if (unlikely(!sipc_chn))
 		return;
 	if (SIPC_WIFI_CMD_RX == sipc_chn->index)
-		WCN_INFO("%s  %d index:%d  event:%x",
+		WCN_DEBUG("%s  %d index:%d  event:%x",
 			  __func__, __LINE__, sipc_chn->index, event);
 	switch (event) {
 	case SBLOCK_NOTIFY_RECV:
